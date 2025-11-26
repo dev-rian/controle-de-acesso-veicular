@@ -1,0 +1,29 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ambientes Virtuais
+venv/
+env/
+.env
+.venv
+
+# Variáveis de Ambiente (SEGURANÇA CRÍTICA)
+.env
+
+# Banco de Dados Local (SQLite se tiver sobrado)
+*.db
+*.sqlite3
+
+# Logs
+*.log
+
+# Docker
+postgres_data/
+
+# IDEs e Sistema Operacional
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

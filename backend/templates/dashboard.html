@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoramento Inteligente - LPR</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        /* --- 1. ESTILOS GERAIS E VARIÁVEIS --- */
+        :root {
+            --sidebar-width: 350px;
+            --header-height: 60px;
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --danger-color: #e74c3c;
+            --bg-color: #f4f6f9;
+            --text-color: #333;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        
+        body { 
+            background-color: var(--bg-color); 
+            color: var(--text-color);
+            overflow: hidden; /* Evita scroll na página toda, apenas nas áreas internas */
+            height: 100vh;
+            display: flex;
+        }
+
+        /* --- 2. SIDEBAR (PAINEL ADMIN) --- */
+        #sidebar {
+            width: 0; /* Começa fechada */
+            background-color: white;
+            border-right: 1px solid #ddd;
+            height: 100vh;
+            overflow-y: auto;
+            transition: width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative;
+            flex-shrink: 0; /* Não deixa esmagar */
+            z-index: 1000;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.05);
+        }
+
+        #sidebar.open { width: var(--sidebar-width); }
+
+        .sidebar-header {
+            padding: 20px;
+            background-color: var(--primary-color);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .close-btn {
+            background: none; border: none; color: white; cursor: pointer;
+        }
+
+        .sidebar-content { padding: 20px; }
+
+        /* Estilos dos Formulários na Sidebar */
+        .form-section { margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #eee; }
+        .form-section h3 { font-size: 1rem; margin-bottom: 15px; color: var(--accent-color); display: flex; align-items: center; gap: 8px; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: #555; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9rem;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus { border-color: var(--accent-color); outline: none; }
+        
+        .btn-action {
+            width: 100%; padding: 12px; border: none; border-radius: 6px;
+            color: white; font-weight: bold; cursor: pointer; font-size: 0.9rem;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: opacity 0.2s;
+        }
+        .btn-action:hover { opacity: 0.9; }
+        .btn-vehicle { background-color: var(--accent-color); }
+        .btn-user { background-color: #8e44ad; }
+
+        /* --- 3. ÁREA PRINCIPAL (CONTEÚDO) --- */
+        #main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            transition: margin 0.4s; /* Suavidade ao empurrar */
+        }
+
+        /* Cabeçalho Superior */
+        header {
+            height: var(--header-height);
+            background-color: white;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .header-left { display: flex; align-items: center; gap: 15px; }
+        .menu-btn {
+            background: none; border: none; cursor: pointer; color: var(--primary-color);
+            display: none; /* Só aparece se for admin via JS */
+        }
+        
+        .user-info { display: flex; align-items: center; gap: 15px; font-size: 0.9rem; font-weight: 500; }
+        .logout-btn { color: var(--danger-color); text-decoration: none; font-weight: bold; cursor: pointer; }
+
+        /* Grid de Conteúdo: Força altura total menos o cabeçalho */
+        .dashboard-grid {
+            display: flex;
+            flex: 1;
+            padding: 0; /* Removemos padding externo para ganhar espaço */
+            gap: 0;     /* Removemos gap para colar as colunas */
+            height: calc(100vh - var(--header-height)); /* Altura exata da tela */
+        }
+
+        /* Coluna Esquerda: Histórico */
+        .history-panel {
+            width: 350px; /* Largura fixa */
+            flex: none;   /* Não deixa esticar nem encolher */
+            border-right: 1px solid #ddd;
+            border-radius: 0; /* Remove bordas arredondadas para encaixar */
+            box-shadow: none;
+            z-index: 2;
+        }
+        
+        .panel-header { padding: 15px; border-bottom: 1px solid #eee; background: #fafafa; font-weight: bold; color: #555; display: flex; align-items: center; gap: 8px; }
+        
+        #lista-logs {
+            flex: 1;
+            overflow-y: auto;
+            list-style: none;
+        }
+        
+        .log-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: slideIn 0.3s ease-out;
+        }
+        .log-item:hover { background-color: #f9f9f9; }
+        
+        .log-info strong { font-size: 1.1rem; display: block; color: #2c3e50; }
+        .log-info small { color: #888; font-size: 0.8rem; }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; color: white; text-transform: uppercase; }
+        .badge.liberado { background-color: #27ae60; }
+        .badge.negado { background-color: #c0392b; }
+
+        /* Coluna Direita: Vídeo (Ocupa todo o resto) */
+        .video-panel {
+            flex: 1; /* Ocupa todo o espaço restante */
+            background-color: #000; /* Fundo preto para cinema */
+            border-radius: 0;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .panel-header {
+            background-color: white;
+            padding: 15px;
+            z-index: 2; /* Fica sobre o vídeo se necessário */
+        }
+
+        /* O Container do vídeo agora é flexível e centralizado */
+        .video-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #000;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        /* A Imagem do vídeo */
+        .video-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* 'contain' mostra tudo sem cortar. Se quiser preencher TUDO sem bordas (cortando cantos), use 'cover' */
+        }
+
+        /* Botão Fullscreen (Flutuante) */
+        .fullscreen-btn {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: rgba(0,0,0,0.6);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .fullscreen-btn:hover { background-color: rgba(0,0,0,0.9); }
+
+        /* Animações */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Responsividade Mobile */
+        @media (max-width: 768px) {
+            .dashboard-grid { flex-direction: column-reverse; } /* Vídeo em cima no mobile */
+            .history-panel { max-width: 100%; flex: 1; }
+            .video-panel { min-height: 300px; }
+            #sidebar { position: absolute; height: 100%; box-shadow: 5px 0 15px rgba(0,0,0,0.2); }
+        }
+    </style>
+</head>
+<body>
+
+    <aside id="sidebar">
+        <div class="sidebar-header">
+            <h3>Painel Admin</h3>
+            <button class="close-btn" onclick="toggleSidebar()">
+                <span class="material-icons">close</span>
+            </button>
+        </div>
+        
+        <div class="sidebar-content">
+            <div class="form-section">
+                <h3><span class="material-icons">directions_car</span> Novo Veículo</h3>
+                <div class="form-group">
+                    <label>Placa</label>
+                    <input type="text" id="v-placa" placeholder="ABC1234" style="text-transform: uppercase;">
+                </div>
+                <div class="form-group">
+                    <label>Modelo</label>
+                    <input type="text" id="v-modelo" placeholder="Ex: Gol Prata">
+                </div>
+                <div class="form-group">
+                    <label>Proprietário</label>
+                    <input type="text" id="v-dono" placeholder="Nome do Morador">
+                </div>
+                <button class="btn-action btn-vehicle" onclick="cadastrarVeiculo()">
+                    <span class="material-icons">save</span> Salvar Veículo
+                </button>
+            </div>
+
+            <div class="form-section" style="border-bottom: none;">
+                <h3><span class="material-icons">person_add</span> Novo Usuário</h3>
+                <div class="form-group">
+                    <label>Login</label>
+                    <input type="text" id="u-user" placeholder="Ex: porteiro_noite">
+                </div>
+                <div class="form-group">
+                    <label>Senha</label>
+                    <input type="password" id="u-pass">
+                </div>
+                <div class="form-group">
+                    <label>Cargo</label>
+                    <select id="u-cargo">
+                        <option value="operador">Operador (Porteiro)</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                </div>
+                <button class="btn-action btn-user" onclick="cadastrarUsuario()">
+                    <span class="material-icons">security</span> Criar Usuário
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <div id="main-content">
+        
+        <header>
+            <div class="header-left">
+                <button id="btn-menu" class="menu-btn" onclick="toggleSidebar()" title="Abrir Painel Admin">
+                    <span class="material-icons" style="font-size: 28px;">menu</span>
+                </button>
+                <h1 style="font-size: 1.2rem; display: flex; align-items: center; gap: 10px;">
+                    <span class="material-icons">verified_user</span> Sistema LPR
+                </h1>
+            </div>
+            <div class="user-info">
+                <span id="user-display">Carregando...</span>
+                <span style="color: #ddd;">|</span>
+                <a onclick="logout()" class="logout-btn">Sair</a>
+            </div>
+        </header>
+
+        <div class="dashboard-grid">
+            
+            <div class="history-panel">
+                <div class="panel-header">
+                    <span class="material-icons">history</span> Histórico de Acesso
+                </div>
+                <ul id="lista-logs">
+                    <li class="log-item" style="justify-content: center; color: #999;">Aguardando dados...</li>
+                </ul>
+            </div>
+
+            <div class="video-panel">
+                <div class="panel-header">
+                    <span class="material-icons">videocam</span> Monitoramento em Tempo Real
+                </div>
+                <div class="video-container" id="video-wrapper">
+                    <img src="http://localhost:5000/video_feed" 
+                         alt="Vídeo indisponível"
+                         onerror="this.style.display='none'; this.parentNode.innerHTML='<p style=\'color:white\'>Câmera Offline</p>'">
+                    
+                    <button class="fullscreen-btn" onclick="toggleFullscreen()" title="Tela Cheia">
+                        <span class="material-icons">fullscreen</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- 1. LÓGICA DE UI (Sidebar & Fullscreen) ---
+        
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('open');
+        }
+
+        function toggleFullscreen() {
+            const elem = document.getElementById("video-wrapper");
+            if (!document.fullscreenElement) {
+                elem.requestFullscreen().catch(err => {
+                    alert(`Erro ao entrar em tela cheia: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        // --- 2. SEGURANÇA & INICIALIZAÇÃO ---
+        const token = localStorage.getItem("token");
+
+        function parseJwt(token) {
+            try {
+                return JSON.parse(atob(token.split('.')[1]));
+            } catch (e) { return null; }
+        }
+
+        if (!token) {
+            window.location.href = "/";
+        } else {
+            const user = parseJwt(token);
+            if (user) {
+                document.getElementById("user-display").innerText = `${user.sub} (${user.cargo})`;
+                
+                // Só mostra o botão de menu se for admin
+                if (user.cargo === "admin") {
+                    document.getElementById("btn-menu").style.display = "block";
+                }
+            } else {
+                logout();
+            }
+        }
+
+        // --- 3. WEBSOCKET (Tempo Real) ---
+        const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+        const ws = new WebSocket(`${protocol}://${window.location.host}/ws/logs`);
+
+        ws.onmessage = (event) => {
+            const log = JSON.parse(event.data);
+            adicionarLogNaTela(log, true);
+        };
+
+        ws.onclose = () => console.warn("WebSocket desconectado.");
+
+        // --- 4. FUNÇÕES DE DADOS ---
+
+        function adicionarLogNaTela(log, animate=false) {
+            const lista = document.getElementById("lista-logs");
+            
+            if (lista.children.length > 0 && lista.children[0].innerText.includes("Aguardando")) {
+                lista.innerHTML = "";
+            }
+
+            const li = document.createElement("li");
+            li.className = "log-item";
+            
+            const badgeClass = log.status === "LIBERADO" ? "liberado" : "negado";
+            const iconStatus = log.status === "LIBERADO" ? "check_circle" : "cancel";
+
+            li.innerHTML = `
+                <div class="log-info">
+                    <strong>${log.placa}</strong>
+                    <small>${log.data_hora}</small>
+                </div>
+                <span class="badge ${badgeClass}">${log.status}</span>
+            `;
+
+            if(animate) {
+                li.style.backgroundColor = "#e8f8f5";
+                setTimeout(() => li.style.backgroundColor = "white", 1500);
+            }
+
+            lista.insertBefore(li, lista.firstChild);
+
+            if (lista.children.length > 50) lista.removeChild(lista.lastChild);
+        }
+
+        async function carregarHistorico() {
+            try {
+                const res = await fetch("/api/logs", {
+                    headers: { "Authorization": "Bearer " + token }
+                });
+                if (res.status === 401) logout();
+                const logs = await res.json();
+                
+                const lista = document.getElementById("lista-logs");
+                lista.innerHTML = "";
+                
+                for (let i = logs.length - 1; i >= 0; i--) {
+                    const d = new Date(logs[i].data_hora);
+                    logs[i].data_hora = d.toLocaleString('pt-BR');
+                    adicionarLogNaTela(logs[i]);
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // Cadastro de Veículo
+        async function cadastrarVeiculo() {
+            const dados = {
+                placa: document.getElementById("v-placa").value.toUpperCase(),
+                modelo: document.getElementById("v-modelo").value,
+                proprietario: document.getElementById("v-dono").value
+            };
+
+            if (!dados.placa || !dados.proprietario) return alert("Preencha os campos obrigatórios!");
+
+            try {
+                const res = await fetch("/api/veiculos", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": "Bearer " + token
+                    },
+                    body: JSON.stringify(dados)
+                });
+
+                if (res.ok) {
+                    alert("Veículo cadastrado!");
+                    document.getElementById("v-placa").value = "";
+                    document.getElementById("v-modelo").value = "";
+                    document.getElementById("v-dono").value = "";
+                } else {
+                    const err = await res.json();
+                    alert("Erro: " + err.detail);
+                }
+            } catch (e) { alert("Erro de conexão"); }
+        }
+
+        // Cadastro de Usuário
+        async function cadastrarUsuario() {
+            const dados = {
+                username: document.getElementById("u-user").value,
+                password: document.getElementById("u-pass").value,
+                cargo: document.getElementById("u-cargo").value
+            };
+
+            if (!dados.username || !dados.password) return alert("Preencha usuário e senha!");
+
+            if (!confirm(`Criar usuário ${dados.username} como ${dados.cargo}?`)) return;
+
+            try {
+                const res = await fetch("/api/usuarios", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": "Bearer " + token
+                    },
+                    body: JSON.stringify(dados)
+                });
+
+                if (res.ok) {
+                    alert("Usuário criado!");
+                    document.getElementById("u-user").value = "";
+                    document.getElementById("u-pass").value = "";
+                } else {
+                    const err = await res.json();
+                    alert("Erro: " + err.detail);
+                }
+            } catch (e) { alert("Erro de conexão"); }
+        }
+
+        function logout() {
+            localStorage.removeItem("token");
+            window.location.href = "/";
+        }
+
+        carregarHistorico();
+
+    </script>
+</body>
+</html>

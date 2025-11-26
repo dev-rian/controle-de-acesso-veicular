@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head><title>Login LPR</title></head>
+<body style="font-family: Arial; text-align: center; margin-top: 100px;">
+    <h2>Acesso ao Sistema</h2>
+    <input type="text" id="username" placeholder="Usuário"><br><br>
+    <input type="password" id="password" placeholder="Senha"><br><br>
+    <button onclick="login()">Entrar</button>
+
+    <script>
+        async function login() {
+            const form = new FormData();
+            form.append("username", document.getElementById("username").value);
+            form.append("password", document.getElementById("password").value);
+
+            const res = await fetch("/token", { method: "POST", body: form });
+            if (res.ok) {
+                const data = await res.json();
+                localStorage.setItem("token", data.access_token);
+                window.location.href = "/dashboard";
+            } else {
+                alert("Erro no login");
+            }
+        }
+    </script>
+</body>
+</html>
